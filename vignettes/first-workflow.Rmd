@@ -1,0 +1,39 @@
+---
+title: "A guided Bayesian workflow with BayesMentor"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{A guided Bayesian workflow with BayesMentor}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, echo=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+BayesMentor is a workflow package, not a black-box statistical decision maker. The user selects the data-generating model, approves priors, evaluates computation, and interprets posterior predictions.
+
+```{r}
+library(BayesMentor)
+set.seed(42)
+d <- data.frame(
+  active = rbinom(80, 1, 0.35),
+  temperature = rnorm(80, 12, 3),
+  site = factor(sample(letters[1:8], 80, TRUE))
+)
+
+plan <- bayes_plan(d, outcome = "active", predictors = "temperature", group = "site")
+advice <- bayes_prior_advice(plan, expected_effect = "small")
+model <- bayes_model(active ~ temperature, data = d, group = "site", priors = advice)
+prior_check <- bayes_prior_predictive(model, draws = 500)
+print(prior_check)
+```
+
+Once prior predictions are scientifically plausible, install CmdStanR and CmdStan and fit the model:
+
+```{r, eval=FALSE}
+fit <- bayes_fit(model, chains = 4, iter_warmup = 1000, iter_sampling = 1000)
+bayes_diagnose(fit)
+bayes_refine(fit)
+bayes_report(fit)
+```

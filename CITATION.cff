@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use BayesMentor, please cite the software release and the underlying inference engine."
+title: "BayesMentor: Guided Bayesian Modelling, Prior Elicitation, and Reproducible Multi-Backend Workflows"
+version: 0.1.0
+date-released: 2026-06-24
+authors:
+  - family-names: Lamboley
+    given-names: Quentin
+    email: q.lamboley78@gmail.com
+repository-code: "https://github.com/QuentinLamboley/BayesMentor"
+license: MIT

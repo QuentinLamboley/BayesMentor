@@ -1,0 +1,11 @@
+horse_id,seropositive,age_years,tick_exposure,region
+H001,1,12,4,north
+H002,0,7,1,north
+H003,0,9,2,west
+H004,1,15,5,east
+H005,0,6,0,west
+H006,1,11,3,east
+H007,0,8,1,north
+H008,1,14,4,west
+H009,0,10,2,east
+H010,0,5,0,west

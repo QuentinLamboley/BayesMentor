@@ -1,0 +1,28 @@
+---
+title: "Advanced and custom Bayesian models"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Advanced and custom Bayesian models}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+For spatial CAR/BYM models, occupancy models, hidden Markov models, joint longitudinal-survival models, measurement-error systems, custom likelihoods, and specialized samplers, BayesMentor keeps model source explicit.
+
+```{r, eval=FALSE}
+custom_stan <- "
+data { int<lower=1> N; vector[N] y; }
+parameters { real mu; real<lower=0> sigma; }
+model { mu ~ normal(0, 5); sigma ~ exponential(1); y ~ normal(mu, sigma); }
+"
+
+m <- bayes_custom(
+  code = custom_stan,
+  data = list(N = length(y), y = y),
+  backend = "cmdstanr",
+  name = "custom-normal"
+)
+fit <- bayes_fit(m)
+```
+
+For NIMBLE, pass a `nimble::nimbleCode()` object and explicit monitors. This retains access to NIMBLE's programmable algorithms while BayesMentor records the computational contract.

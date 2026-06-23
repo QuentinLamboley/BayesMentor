@@ -1,0 +1,43 @@
+Package: BayesMentor
+Type: Package
+Title: Guided Bayesian Modelling, Prior Elicitation, and Reproducible Multi-Backend Workflows
+Version: 0.1.0
+Authors@R: c(
+    person(given = "Quentin", family = "Lamboley", role = c("aut", "cre"),
+           email = "q.lamboley78@gmail.com")
+  )
+Description: A local-first, researcher-oriented Bayesian workflow layer.
+    It helps users formulate models, inspect data, choose and challenge priors,
+    run prior predictive simulations, generate transparent Stan programs for common
+    regression and multilevel models, connect to custom Stan, JAGS, and NIMBLE models,
+    inspect diagnostics, compare predictive performance, and write reproducibility
+    reports. BayesMentor is intentionally an orchestration and guidance layer: it
+    preserves access to the underlying inference engines and never silently changes
+    a prior or model specification.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Language: en
+Depends: R (>= 4.2.0)
+Imports:
+    digest,
+    jsonlite,
+    stats,
+    tools,
+    utils
+Suggests:
+    bayesplot,
+    cmdstanr,
+    coda,
+    knitr,
+    loo,
+    nimble,
+    rjags,
+    rmarkdown,
+    testthat (>= 3.0.0),
+    withr
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+URL: https://github.com/QuentinLamboley/BayesMentor
+BugReports: https://github.com/QuentinLamboley/BayesMentor/issues
+RoxygenNote: 7.3.3
+NeedsCompilation: no

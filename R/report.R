@@ -1,0 +1,166 @@
+# Reports and reproducibility --------------------------------------------
+
+.bm_prior_text <- function(prior) {
+  if (is.null(prior)) return("not applicable")
+  switch(prior$distribution,
+    normal = paste0("Normal(", .bm_format_number(prior$location), ", ", .bm_format_number(prior$scale), ")"),
+    student_t = paste0("Student-t(", .bm_format_number(prior$df), ", ", .bm_format_number(prior$location), ", ", .bm_format_number(prior$scale), ")"),
+    exponential = paste0("Exponential(rate = ", .bm_format_number(prior$rate), ")"),
+    gamma = paste0("Gamma(shape = ", .bm_format_number(prior$shape), ", rate = ", .bm_format_number(prior$rate), ")"),
+    cauchy = paste0("Cauchy(", .bm_format_number(prior$location), ", ", .bm_format_number(prior$scale), ")"),
+    beta = paste0("Beta(", .bm_format_number(prior$shape), ", ", .bm_format_number(prior$rate), ")")
+  )
+}
+
+#' Create a portable model card in Markdown
+#'
+#' @param model A bayes_mentor_model object.
+#' @return A character vector of Markdown lines.
+#' @export
+bayes_model_card <- function(model) {
+  if (!inherits(model, "bayes_mentor_model")) .bm_abort("'model' must be a bayes_mentor_model object.")
+  lines <- c(
+    paste0("# Model card: ", model$name),
+    "",
+    "## Identity",
+    paste0("- Created (UTC): ", model$created_at),
+    paste0("- Type: ", model$type),
+    paste0("- Backend: ", model$backend),
+    paste0("- Data SHA-256: `", model$data_hash, "`"),
+    ""
+  )
+  if (identical(model$type, "template")) {
+    lines <- c(lines,
+      "## Statistical specification",
+      paste0("- Formula: `", paste(deparse(model$formula), collapse = " "), "`"),
+      paste0("- Likelihood: `", model$family, "`"),
+      paste0("- Random intercept: ", ifelse(is.null(model$group), "none", paste0("grouped by `", model$group, "`"))),
+      paste0("- Standardization: ", ifelse(isTRUE(model$standardization$applied), "non-binary design columns standardized", "not applied")),
+      "",
+      "## Priors",
+      paste0("- Intercept: ", .bm_prior_text(model$priors$intercept)),
+      paste0("- Slopes: ", .bm_prior_text(model$priors$slopes)),
+      paste0("- Residual SD: ", .bm_prior_text(model$priors$sigma)),
+      paste0("- Group SD: ", .bm_prior_text(model$priors$group_sd)),
+      paste0("- Dispersion: ", .bm_prior_text(model$priors$dispersion)),
+      "",
+      "## Safeguards",
+      "- Priors must be challenged using prior predictive simulation before data-driven inference.",
+      "- Convergence diagnostics and posterior predictive checks are required before scientific interpretation.",
+      "- This model card records the specification, not a proof of validity."
+    )
+  } else {
+    lines <- c(lines,
+      "## Custom model",
+      paste0("- Monitored parameters: ", paste(model$parameters %||% "not specified", collapse = ", ")),
+      paste0("- Notes: ", model$notes %||% "not specified")
+    )
+  }
+  lines
+}
+
+#' Write a reproducibility report for a fitted Bayesian model
+#'
+#' @param fit A bayes_mentor_fit object.
+#' @param path Output Markdown path.
+#' @param include_code Include generated Stan code when available.
+#' @return Normalized report path.
+#' @export
+bayes_report <- function(fit, path = file.path(fit$artifact_dir, "bayesmentor-report.md"), include_code = TRUE) {
+  if (!inherits(fit, "bayes_mentor_fit")) .bm_abort("'fit' must be a bayes_mentor_fit object.")
+  lines <- c(
+    bayes_model_card(fit$model),
+    "",
+    "## Computational record",
+    paste0("- Fit completed (UTC): ", fit$created_at),
+    paste0("- Engine: ", fit$backend),
+    paste0("- Chains: ", fit$settings$chains),
+    paste0("- Warmup iterations: ", fit$settings$iter_warmup),
+    paste0("- Sampling iterations: ", fit$settings$iter_sampling),
+    paste0("- Seed: ", fit$settings$seed),
+    paste0("- Artifact directory: `", fit$artifact_dir, "`"),
+    "",
+    "## Diagnostics"
+  )
+  diag <- fit$diagnostics %||% tryCatch(bayes_diagnose(fit), error = function(e) list(error = conditionMessage(e)))
+  if (inherits(diag, "bayes_mentor_diagnostics")) {
+    lines <- c(lines,
+      paste0("- Status: ", diag$status),
+      if (is.finite(diag$max_rhat)) paste0("- Maximum R-hat: ", round(diag$max_rhat, 5)) else NULL,
+      if (is.finite(diag$min_bulk_ess)) paste0("- Minimum bulk ESS: ", round(diag$min_bulk_ess, 1)) else NULL,
+      if (is.finite(diag$divergences)) paste0("- Divergences: ", diag$divergences) else NULL,
+      unlist(lapply(diag$issues, function(x) paste0("- Alert: ", x)), use.names = FALSE)
+    )
+  } else {
+    lines <- c(lines, paste0("- Diagnostics could not be rendered: ", diag$error %||% "unknown error"))
+  }
+  if (isTRUE(include_code) && !is.null(fit$code)) {
+    lang <- if (identical(fit$backend, "cmdstanr")) "stan" else "text"
+    lines <- c(lines, "", "## Program", paste0("```", lang), fit$code, "```")
+  }
+  lines <- c(lines,
+    "",
+    "## Session",
+    paste0("- R: ", fit$session$R),
+    paste0("- Platform: ", fit$session$platform),
+    "",
+    "---",
+    "Generated by BayesMentor. Archive this report with code, data provenance, and substantive analysis notes."
+  )
+  .bm_write_text(path, lines)
+}
+
+
+.bm_model_manifest <- function(model) {
+  base <- list(
+    type = model$type,
+    name = model$name,
+    created_at = model$created_at,
+    backend = model$backend,
+    data_hash = model$data_hash
+  )
+  if (identical(model$type, "template")) {
+    return(c(base, list(
+      formula = paste(deparse(model$formula), collapse = " "),
+      family = model$family,
+      outcome_name = model$outcome_name,
+      group = model$group,
+      predictor_names = model$x_names,
+      data_n = model$data_n,
+      standardization = model$standardization,
+      priors = model$priors,
+      metadata = model$metadata
+    )))
+  }
+  c(base, list(
+    parameters = model$parameters,
+    notes = model$notes,
+    constants_hash = .bm_hash_object(model$constants),
+    custom_code_sha256 = if (is.character(model$code)) .bm_hash_object(model$code) else "native-nimbleCode-object"
+  ))
+}
+
+#' Export a machine-readable manifest for a fit
+#'
+#' @param fit A bayes_mentor_fit object.
+#' @param path Output JSON path.
+#' @return Normalized manifest path.
+#' @export
+bayes_export_manifest <- function(fit, path = file.path(fit$artifact_dir, "bayesmentor-manifest.json")) {
+  if (!inherits(fit, "bayes_mentor_fit")) .bm_abort("'fit' must be a bayes_mentor_fit object.")
+  manifest <- list(
+    package = "BayesMentor",
+    version = utils::packageVersion("BayesMentor"),
+    created_at = .bm_now(),
+    model = .bm_as_json_safe(.bm_model_manifest(fit$model)),
+    backend = fit$backend,
+    settings = fit$settings,
+    diagnostics = .bm_as_json_safe(fit$diagnostics),
+    session = .bm_as_json_safe(fit$session),
+    code_file = fit$code_file,
+    code_sha256 = if (!is.null(fit$code)) .bm_hash_object(fit$code) else NULL
+  )
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  jsonlite::write_json(manifest, path = path, auto_unbox = TRUE, pretty = TRUE, null = "null")
+  normalizePath(path, winslash = "/", mustWork = TRUE)
+}
